@@ -1,0 +1,10 @@
+# Não enviar planilhas corporativas nem backups locais para o GitHub
+*.xlsx
+*.xls
+*.csv
+*.json
+!app/manifest.json
+google_apps_script/
+COMO_USAR.md
+.DS_Store
+Thumbs.db

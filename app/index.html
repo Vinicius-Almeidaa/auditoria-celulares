@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <title>Auditoria de Celulares</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-row">
+      <div class="brand">
+        <span id="driveDot" class="drive-dot" title="Status do Google Drive"></span>
+        <span class="brand-title">Auditoria Celulares</span>
+      </div>
+      <div class="topbar-actions">
+        <button id="btnNewDevice" class="icon-btn accent" type="button">+ Novo</button>
+        <button id="btnOpenSettings" class="icon-btn" type="button">⚙️ Drive</button>
+      </div>
+    </div>
+    <div class="progress-wrap">
+      <div class="progress-meta">
+        <span id="progressText">0 de 0 conferidos</span>
+        <span id="progressPct">0%</span>
+      </div>
+      <div class="progress-bar">
+        <div id="progressFill" class="progress-fill"></div>
+      </div>
+    </div>
+  </header>
+
+  <div id="offlineBanner" class="banner warn hidden">
+    <span id="offlineBannerText">⏳ 0 pendente(s) na fila offline</span>
+    <button id="btnSyncQueue" type="button">Sincronizar</button>
+  </div>
+
+  <div id="setupHintBanner" class="banner info hidden">
+    <span>Conecte sua planilha do Google Drive para atualizar em tempo real.</span>
+    <button id="btnSetupFromBanner" type="button">Configurar</button>
+  </div>
+
+  <section class="controls">
+    <div class="search-box">
+      <input id="searchInput" type="search" placeholder="Buscar nome, setor, modelo, IMEI..." autocomplete="off" />
+      <button id="btnClearSearch" class="search-clear-btn hidden" type="button" aria-label="Limpar busca">×</button>
+      <button id="btnScanSearch" class="search-scan-btn" type="button">📷 IMEI</button>
+    </div>
+
+    <div id="statusTabs" class="status-tabs">
+      <button class="tab-btn active" data-filter="pending" type="button">Pendentes</button>
+      <button class="tab-btn" data-filter="all" type="button">Todos</button>
+      <button class="tab-btn" data-filter="audited" type="button">Conferidos</button>
+      <button class="tab-btn" data-filter="missing" type="button">Faltando dados</button>
+      <button class="tab-btn" data-filter="personal" type="button">Pessoais</button>
+    </div>
+
+    <div id="sectorStrip" class="sector-strip"></div>
+  </section>
+
+  <main id="deviceList" class="list-wrap"></main>
+
+  <!-- Modal de Edição / Auditoria -->
+  <div id="editModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="sheet">
+      <div class="sheet-header">
+        <div>
+          <h2 id="editTitle" class="sheet-title">Conferir Aparelho</h2>
+          <div id="editSubtitle" class="sheet-subtitle"></div>
+        </div>
+        <button id="btnCloseEdit" class="close-btn" type="button" aria-label="Fechar">×</button>
+      </div>
+
+      <div class="sheet-body">
+        <button id="btnSmartScan" class="smart-scan-cta" type="button">
+          📷 Escanear tela *#06# (IMEI + Série)
+        </button>
+
+        <div class="field">
+          <label>Acesso à Câmera *</label>
+          <div class="cam-grid" id="cameraButtons">
+            <button type="button" class="cam-opt" data-camera="Bloqueada / Sem Acesso">
+              <span>🔒 Bloqueada</span>
+              <small>Sem acesso à câmera</small>
+            </button>
+            <button type="button" class="cam-opt" data-camera="Aberta (Com Acesso)">
+              <span>📷 Aberta</span>
+              <small>Possui acesso à câmera</small>
+            </button>
+            <button type="button" class="cam-opt" data-camera="Sem Câmera">
+              <span>🚫 Sem Câmera</span>
+              <small>Aparelho básico</small>
+            </button>
+            <button type="button" class="cam-opt" data-camera="Não Conferido">
+              <span>⏳ Não Conferido</span>
+              <small>Colaborador ausente</small>
+            </button>
+          </div>
+        </div>
+
+        <hr class="divider" />
+
+        <div class="field">
+          <label for="fImei">
+            <span>IMEI 1</span>
+            <span id="imeiHint" class="field-hint"></span>
+          </label>
+          <div class="input-with-btn">
+            <input id="fImei" class="mono" type="text" inputmode="numeric" placeholder="15 dígitos (disque *#06#)" />
+            <button class="inline-scan-btn" data-scan-field="imei" type="button">📷 Ler</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="fImei2">
+            <span>IMEI 2 (opcional)</span>
+            <span id="imei2Hint" class="field-hint"></span>
+          </label>
+          <div class="input-with-btn">
+            <input id="fImei2" class="mono" type="text" inputmode="numeric" placeholder="Dual chip (se houver)" />
+            <button class="inline-scan-btn" data-scan-field="imei2" type="button">📷 Ler</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="fSerie"><span>N° de Série</span></label>
+          <div class="input-with-btn">
+            <input id="fSerie" class="mono" type="text" autocapitalize="characters" placeholder="Ex: AB123CD456" />
+            <button class="inline-scan-btn" data-scan-field="serie" type="button">📷 Ler</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="fMarca">Marca</label>
+          <input id="fMarca" type="text" autocapitalize="characters" placeholder="Ex: MOTOROLA" />
+          <div id="brandChips" class="chips"></div>
+        </div>
+
+        <div class="field">
+          <label for="fModelo">Modelo do Celular</label>
+          <input id="fModelo" type="text" autocapitalize="characters" placeholder="Ex: MOTO G05" />
+          <div id="modelChips" class="chips"></div>
+        </div>
+
+        <hr class="divider" />
+
+        <div class="field-row">
+          <div class="field">
+            <label for="fSetor">Setor</label>
+            <select id="fSetor"></select>
+          </div>
+          <div class="field">
+            <label for="fStatus">Situação</label>
+            <select id="fStatus">
+              <option value="ATIVADO">ATIVADO</option>
+              <option value="RESERVA">RESERVA</option>
+              <option value="DEFEITO">DEFEITO</option>
+              <option value="DEVOLVIDO">DEVOLVIDO</option>
+              <option value="PESSOAL">PESSOAL</option>
+              <option value="DESATIVADO">DESATIVADO</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field-row">
+          <div class="field">
+            <label for="fNome">Responsável</label>
+            <input id="fNome" type="text" placeholder="Nome do colaborador" />
+          </div>
+          <div class="field">
+            <label for="fCel">N° Linha / Celular</label>
+            <input id="fCel" type="tel" placeholder="(00) 90000-0000" />
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="fObs">Observação da Auditoria</label>
+          <textarea id="fObs" rows="2" placeholder="Ex: Trocou de usuário, bloqueado no Family Link, tela quebrada..."></textarea>
+          <div id="obsQuickChips" class="chips">
+            <button type="button" class="chip" data-obs="Bloqueado via Family Link">Family Link</button>
+            <button type="button" class="chip" data-obs="Lacre físico na câmera">Lacre físico</button>
+            <button type="button" class="chip" data-obs="Trocou de colaborador">Trocou usuário</button>
+            <button type="button" class="chip" data-obs="Aparelho substituído">Aparelho trocado</button>
+          </div>
+        </div>
+
+        <div id="originalObsBox" class="info-box hidden"></div>
+      </div>
+
+      <div class="sheet-footer">
+        <button id="btnCancelEdit" class="btn btn-secondary" type="button">Cancelar</button>
+        <button id="btnSaveEdit" class="btn btn-primary" type="button">💾 Salvar e Enviar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Configurações Google Drive & Backup -->
+  <div id="settingsModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="sheet">
+      <div class="sheet-header">
+        <div>
+          <h2 class="sheet-title">Google Drive e Backup</h2>
+          <div class="sheet-subtitle">Sincronização direta com a planilha</div>
+        </div>
+        <button id="btnCloseSettings" class="close-btn" type="button" aria-label="Fechar">×</button>
+      </div>
+
+      <div class="sheet-body">
+        <div class="field">
+          <label for="fDriveUrl">URL do Google Apps Script (/exec)</label>
+          <input id="fDriveUrl" type="url" placeholder="https://script.google.com/macros/s/.../exec" />
+        </div>
+
+        <div class="field">
+          <label for="fDriveToken">Chave de Acesso (Token)</label>
+          <input id="fDriveToken" type="password" placeholder="Chave definida no Apps Script" autocomplete="off" />
+        </div>
+
+        <div class="field-row">
+          <button id="btnSaveDriveUrl" class="btn btn-blue" type="button">Salvar e Conectar</button>
+          <button id="btnTestDrive" class="btn btn-secondary" type="button">🔌 Testar</button>
+        </div>
+
+        <div id="driveStatusBox" class="info-box">
+          Nenhuma URL configurada. Os dados continuam salvos localmente no celular.
+        </div>
+
+        <hr class="divider" />
+
+        <button id="btnPullDrive" class="btn btn-secondary btn-full" type="button">
+          ⬇️ Carregar dados atuais do Google Drive
+        </button>
+
+        <button id="btnPushAllPending" class="btn btn-blue btn-full" type="button">
+          ⬆️ Enviar fila offline agora
+        </button>
+
+        <button id="btnCopyAutoLink" class="btn btn-secondary btn-full" type="button">
+          🔗 Copiar link pronto com Drive configurado
+        </button>
+
+        <hr class="divider" />
+
+        <div class="field-row">
+          <button id="btnExportCsv" class="btn btn-secondary" type="button">📥 Exportar CSV</button>
+          <button id="btnExportJson" class="btn btn-secondary" type="button">💾 Backup JSON</button>
+        </div>
+
+        <button id="btnResetLocal" class="btn btn-danger btn-full" type="button">
+          🗑️ Limpar cache local do celular
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Overlay Câmera / Leitor de Código de Barras -->
+  <div id="scannerOverlay" class="scanner-overlay hidden">
+    <div class="scanner-top">
+      <div>
+        <strong id="scannerTitle">Ler Código de Barras</strong>
+        <div id="scannerSubtitle" style="font-size:12px;color:#94a3b8;">Aponte para o código da tela *#06# ou etiqueta</div>
+      </div>
+      <div style="display:flex;gap:6px;">
+        <button id="btnToggleTorch" class="icon-btn hidden" type="button">🔦 Luz</button>
+        <button id="btnCloseScanner" class="icon-btn" type="button">Fechar</button>
+      </div>
+    </div>
+
+    <div class="scanner-view">
+      <video id="scannerVideo" playsinline autoplay muted></video>
+      <div class="reticle"></div>
+    </div>
+
+    <div class="scanner-bottom">
+      <div id="scannerCaptured" class="captured-chips"></div>
+      <div id="scannerHint" class="scanner-hint">Mantenha o código de barras dentro do retângulo azul</div>
+      <div class="scanner-controls">
+        <button id="btnScannerDone" class="btn btn-primary hidden" type="button">✓ Usar dados capturados</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="./data.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
